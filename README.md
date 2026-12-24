@@ -159,6 +159,3 @@ Examples:
 
 Refer to the submission scenario checklist.
 
-## Repository
-
-GitHub: [Add your repository URL here]
