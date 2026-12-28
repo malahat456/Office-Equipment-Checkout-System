@@ -21,7 +21,14 @@ import {
   Timer,
 } from "lucide-react";
 
-import { getMyRequests, LoanRequest } from "@/lib/api";
+import HistoryList from "@/components/HistoryList";
+import {
+  cancelLoanRequest,
+  getMyRequests,
+  getRequestHistory,
+  LoanRequest,
+  RequestHistoryEntry,
+} from "@/lib/api";
 
 export default function MyRequestsPage() {
   const [requests, setRequests] = useState<LoanRequest[]>([]);
@@ -29,6 +36,11 @@ export default function MyRequestsPage() {
   const [error, setError] = useState("");
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [cancelError, setCancelError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [updates, setUpdates] = useState<{
+    id: number;
+    entries: RequestHistoryEntry[];
+  } | null>(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -57,73 +69,20 @@ export default function MyRequestsPage() {
   }
 
   async function handleCancelRequest(requestId: number) {
-    const confirmed = window.confirm(
-      `Are you sure you want to cancel Request #${requestId}?`
-    );
-
-    if (!confirmed) return;
-
     const reason = window.prompt(
-      "Please enter your cancellation reason:"
+      `Cancel Request #${requestId}? You can add a reason (optional):`
     );
 
     if (reason === null) return;
 
-    if (!reason.trim()) {
-      setCancelError("Please provide a cancellation reason.");
-      return;
-    }
-
     setCancellingId(requestId);
     setCancelError("");
+    setSuccessMessage("");
+    setUpdates(null);
 
     try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL;
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        throw new Error(
-          "Authentication token not found. Please login again."
-        );
-      }
-
-      const response = await fetch(
-        `${API_URL}/loans/${requestId}/cancel/`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Token ${token}`,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            cancellation_reason: reason.trim(),
-          }),
-        }
-      );
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail ||
-          data.error ||
-          data.message ||
-          "Unable to cancel this request."
-        );
-      }
-
-      setRequests((previousRequests) =>
-        previousRequests.map((request) =>
-          request.id === requestId
-            ? {
-                ...request,
-                status: "cancelled",
-                cancellation_reason: reason.trim(),
-              }
-            : request
-        )
-      );
+      await cancelLoanRequest(requestId, reason.trim());
+      setSuccessMessage(`Request #${requestId} was cancelled.`);
     } catch (err) {
       setCancelError(
         err instanceof Error
@@ -131,7 +90,24 @@ export default function MyRequestsPage() {
           : "Unable to cancel this request."
       );
     } finally {
+      // Refresh either way: a failure usually means the status has changed.
+      await loadRequests();
       setCancellingId(null);
+    }
+  }
+
+  async function toggleUpdates(requestId: number) {
+    if (updates?.id === requestId) {
+      setUpdates(null);
+      return;
+    }
+
+    try {
+      setUpdates({ id: requestId, entries: await getRequestHistory(requestId) });
+    } catch (err) {
+      setCancelError(
+        err instanceof Error ? err.message : "Unable to load updates."
+      );
     }
   }
 
@@ -285,9 +261,15 @@ export default function MyRequestsPage() {
           </button>
         </motion.div>
 
+        {successMessage && (
+          <p role="status" className="sticky top-24 z-40 mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            {successMessage}
+          </p>
+        )}
+
         {/* Cancellation Error */}
         {cancelError && (
-          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="sticky top-24 z-40 mb-6 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             <span>{cancelError}</span>
 
             <button
@@ -492,8 +474,11 @@ export default function MyRequestsPage() {
                       </p>
 
                       <h3 className="mt-2 text-lg font-bold text-slate-900">
-                        Equipment #{request.equipment}
+                        {request.equipment_name}
                       </h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {request.asset_tag}
+                      </p>
                     </div>
 
                     {/* Request Note */}
@@ -670,8 +655,23 @@ export default function MyRequestsPage() {
                       </div>
                     )}
 
-                    {/* Cancel Request - Pending Only */}
-                    {request.status === "pending" && (
+                    <div className="mt-5 border-t border-slate-100 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleUpdates(request.id)}
+                        className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+                      >
+                        {updates?.id === request.id ? "Hide updates" : "View updates"}
+                      </button>
+                      {updates?.id === request.id && (
+                        <div className="mt-3 rounded-xl bg-slate-50 p-4">
+                          <HistoryList entries={updates.entries} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Employees can cancel their own requests before pickup. */}
+                    {(request.status === "pending" || request.status === "approved") && (
                       <div className="mt-6 border-t border-slate-100 pt-5">
                         <button
                           type="button"

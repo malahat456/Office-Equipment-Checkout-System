@@ -34,6 +34,8 @@ export default function EquipmentPage() {
   const [requestError, setRequestError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
 
   // Load equipment from backend
   const loadEquipment = useCallback(async () => {
@@ -43,12 +45,7 @@ export default function EquipmentPage() {
     try {
       const data = await getEquipment();
 
-      // Only available equipment is shown to employees.
-      const availableEquipment = data.filter(
-        (item) => item.status === "available"
-      );
-
-      setEquipment(availableEquipment);
+      setEquipment(data);
     } catch (err) {
       setError(
         err instanceof Error
@@ -72,22 +69,15 @@ export default function EquipmentPage() {
 
   // Submit equipment request
   async function handleRequest(equipmentId: number) {
-    if (!note.trim()) {
-      setRequestError(
-        "Please enter a reason for requesting this equipment."
-      );
-      return;
-    }
-
     setSubmitting(true);
     setRequestError("");
     setRequestMessage("");
 
     try {
-      const data = await createLoanRequest(equipmentId, note);
+      await createLoanRequest(equipmentId, note.trim());
 
       setRequestMessage(
-        data.message || "Equipment request submitted successfully."
+        "Request submitted. Its status is Pending. Track it in My Requests."
       );
 
       setNote("");
@@ -101,6 +91,8 @@ export default function EquipmentPage() {
           ? err.message
           : "Request submission failed."
       );
+      // Availability may have changed since the catalog was loaded.
+      await loadEquipment();
     } finally {
       setSubmitting(false);
     }
@@ -114,7 +106,9 @@ export default function EquipmentPage() {
       item.name.toLowerCase().includes(query) ||
       item.asset_tag.toLowerCase().includes(query) ||
       item.category.toLowerCase().includes(query)
-    );
+    ) &&
+    (categoryFilter === "all" || item.category === categoryFilter) &&
+    (availabilityFilter === "all" || item.status === availabilityFilter);
   });
 
   return (
@@ -146,7 +140,7 @@ export default function EquipmentPage() {
             </h1>
 
             <p className="mt-2 text-slate-500">
-              Explore available workplace equipment and submit requests.
+              Browse workplace equipment, check availability and submit requests.
             </p>
           </div>
 
@@ -183,7 +177,10 @@ export default function EquipmentPage() {
               </p>
 
               <p className="text-2xl font-bold text-slate-900">
-                {equipment.length}
+                {equipment.filter((item) => item.status === "available").length}
+              </p>
+              <p className="mt-1 text-xs text-blue-600">
+                {equipment.length} items in the catalog
               </p>
             </div>
           </motion.div>
@@ -196,7 +193,7 @@ export default function EquipmentPage() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
+              className="sticky top-24 z-40 mb-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
             >
               <CheckCircle2 size={20} />
               {requestMessage}
@@ -211,7 +208,7 @@ export default function EquipmentPage() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+              className="sticky top-24 z-40 mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
             >
               {requestError}
             </motion.div>
@@ -222,7 +219,7 @@ export default function EquipmentPage() {
         {loading && (
           <div className="flex items-center justify-center gap-3 py-16 text-slate-500">
             <RefreshCw className="animate-spin" size={22} />
-            Loading available equipment...
+            Loading equipment catalog...
           </div>
         )}
 
@@ -261,6 +258,26 @@ export default function EquipmentPage() {
             />
           </div>
         )}
+        {!loading && !error && equipment.length > 0 && (
+          <div className="mb-6 grid gap-3 sm:grid-cols-2">
+            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+              <option value="all">All categories</option>
+              <option value="laptop">Laptop</option>
+              <option value="monitor">Monitor</option>
+              <option value="projector">Projector</option>
+              <option value="other">Other</option>
+            </select>
+            <select value={availabilityFilter} onChange={e => setAvailabilityFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+              <option value="all">All availability</option>
+              <option value="available">Available</option>
+              <option value="reserved">Reserved</option>
+              <option value="checked_out">Checked out</option>
+              <option value="maintenance">Under maintenance</option>
+            </select>
+          </div>
+        )}
 
         {/* No Equipment */}
         {!loading && !error && equipment.length === 0 && (
@@ -275,11 +292,11 @@ export default function EquipmentPage() {
             />
 
             <h2 className="text-lg font-semibold text-slate-800">
-              No Equipment Available
+              No Equipment Found
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              There is currently no equipment available for borrowing.
+              There is no equipment in the catalog yet.
               Please check again later.
             </p>
           </motion.div>
@@ -301,7 +318,7 @@ export default function EquipmentPage() {
               </h2>
 
               <p className="mt-2 text-sm text-slate-500">
-                Try searching with another name or asset tag.
+                Try another search or change the filters.
               </p>
             </div>
           )}
@@ -326,8 +343,10 @@ export default function EquipmentPage() {
                       <Laptop size={26} />
                     </div>
 
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold capitalize text-emerald-700">
-                      Available
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                      item.status === "available" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                    }`}>
+                      {item.status.replaceAll("_", " ")}
                     </span>
                   </div>
 
@@ -337,7 +356,12 @@ export default function EquipmentPage() {
                   </p>
 
                   <h2 className="mt-2 text-xl font-bold text-slate-900">
-                    {item.name}
+                    <Link
+                      href={`/employee/equipment/${item.id}`}
+                      className="hover:text-blue-600 hover:underline"
+                    >
+                      {item.name}
+                    </Link>
                   </h2>
 
                   <p className="mt-2 text-sm capitalize text-blue-600">
@@ -350,7 +374,11 @@ export default function EquipmentPage() {
 
                   {/* Request Section */}
                   <div className="mt-5 border-t border-slate-100 pt-5">
-                    {selectedEquipment === item.id ? (
+                    {item.status !== "available" ? (
+                      <p className="rounded-xl bg-slate-100 px-4 py-3 text-center text-sm font-medium text-slate-500">
+                        This item is currently unavailable.
+                      </p>
+                    ) : selectedEquipment === item.id ? (
                       <div className="space-y-3">
                         <textarea
                           value={note}
@@ -358,7 +386,7 @@ export default function EquipmentPage() {
                             setNote(e.target.value);
                             setRequestError("");
                           }}
-                          placeholder="Why do you need this equipment?"
+                          placeholder="Optional: why do you need this equipment?"
                           rows={3}
                           className="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                         />

@@ -59,6 +59,8 @@ export default function StaffEquipmentPage() {
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>("all");
 
+  const [categoryFilter, setCategoryFilter] = useState("all");
+
   const [actionLoading, setActionLoading] =
     useState<number | null>(null);
 
@@ -380,9 +382,12 @@ export default function StaffEquipmentPage() {
         statusFilter === "all" ||
         item.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesCategory =
+        categoryFilter === "all" || item.category === categoryFilter;
+
+      return matchesSearch && matchesStatus && matchesCategory;
     });
-  }, [equipment, searchQuery, statusFilter]);
+  }, [equipment, searchQuery, statusFilter, categoryFilter]);
 
   function getStatusStyle(status: string) {
     switch (status) {
@@ -487,7 +492,7 @@ export default function StaffEquipmentPage() {
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`mb-6 flex items-center gap-3 rounded-xl border p-4 text-sm font-medium ${
+            className={`sticky top-24 z-40 mb-6 flex items-center gap-3 rounded-xl border p-4 text-sm font-medium ${
               messageType === "success"
                 ? "border-green-200 bg-green-50 text-green-700"
                 : "border-red-200 bg-red-50 text-red-700"
@@ -623,9 +628,9 @@ export default function StaffEquipmentPage() {
                   Category
                 </label>
 
-                <input
-                  type="text"
+                <select
                   required
+                  aria-label="Category"
                   value={formData.category}
                   onChange={(e) =>
                     setFormData({
@@ -633,9 +638,13 @@ export default function StaffEquipmentPage() {
                       category: e.target.value,
                     })
                   }
-                  placeholder="e.g. laptop"
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                />
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                >
+                  <option value="laptop">Laptop</option>
+                  <option value="monitor">Monitor</option>
+                  <option value="projector">Projector</option>
+                  <option value="other">Other</option>
+                </select>
               </div>
 
               <div>
@@ -726,7 +735,7 @@ export default function StaffEquipmentPage() {
           </div>
 
           {/* Search and Status Filter */}
-          <div className="mb-6 grid gap-3 md:grid-cols-[1fr_220px]">
+          <div className="mb-6 grid gap-3 md:grid-cols-[1fr_200px_200px]">
             <div className="relative">
               <Search
                 size={19}
@@ -741,6 +750,19 @@ export default function StaffEquipmentPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-12 pr-4 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               />
             </div>
+
+            <select
+              aria-label="Filter by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            >
+              <option value="all">All Categories</option>
+              <option value="laptop">Laptop</option>
+              <option value="monitor">Monitor</option>
+              <option value="projector">Projector</option>
+              <option value="other">Other</option>
+            </select>
 
             <div className="relative">
               <Filter
@@ -785,23 +807,24 @@ export default function StaffEquipmentPage() {
               />
 
               <h3 className="font-semibold text-slate-800">
-                {searchQuery || statusFilter !== "all"
+                {searchQuery || statusFilter !== "all" || categoryFilter !== "all"
                   ? "No Matching Equipment"
                   : "No Equipment Found"}
               </h3>
 
               <p className="mt-2 text-sm text-slate-500">
-                {searchQuery || statusFilter !== "all"
-                  ? "Try changing your search or status filter."
+                {searchQuery || statusFilter !== "all" || categoryFilter !== "all"
+                  ? "Try changing your search or filters."
                   : "Add your first equipment using the Add Equipment button."}
               </p>
 
-              {(searchQuery || statusFilter !== "all") && (
+              {(searchQuery || statusFilter !== "all" || categoryFilter !== "all") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
                     setStatusFilter("all");
+                    setCategoryFilter("all");
                   }}
                   className="mt-4 text-sm font-semibold text-indigo-600 hover:text-indigo-700"
                 >
@@ -849,6 +872,14 @@ export default function StaffEquipmentPage() {
                   </p>
 
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+
+                    <Link
+                      href={`/staff/equipment/${item.id}`}
+                      className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                    >
+                      <Clock size={15} />
+                      History
+                    </Link>
 
                     {/* Edit */}
                     <button

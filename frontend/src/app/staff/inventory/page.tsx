@@ -66,6 +66,7 @@ export default function StaffInventoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] =
     useState<StatusFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const loadInventory = useCallback(async (isRefresh = false) => {
@@ -131,9 +132,12 @@ export default function StaffInventoryPage() {
         item.category.toLowerCase().includes(query) ||
         String(item.id).includes(query);
 
-      return matchesStatus && matchesSearch;
+      const matchesCategory =
+        categoryFilter === "all" || item.category === categoryFilter;
+
+      return matchesStatus && matchesSearch && matchesCategory;
     });
-  }, [equipment, searchQuery, activeFilter]);
+  }, [equipment, searchQuery, activeFilter, categoryFilter]);
 
   const stats = [
     {
@@ -351,6 +355,19 @@ export default function StaffInventoryPage() {
             />
           </div>
 
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="mb-5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:w-60"
+          >
+            <option value="all">All Categories</option>
+            <option value="laptop">Laptop</option>
+            <option value="monitor">Monitor</option>
+            <option value="projector">Projector</option>
+            <option value="other">Other</option>
+          </select>
+
           {/* Status Filters */}
           <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
             {filters.map((filter) => (
@@ -397,7 +414,7 @@ export default function StaffInventoryPage() {
                 No Equipment Found
               </h3>
               <p className="mt-2 text-sm text-slate-500">
-                Try changing your search or status filter.
+                Try changing your search or filters.
               </p>
             </div>
           ) : (
@@ -424,7 +441,12 @@ export default function StaffInventoryPage() {
                   </div>
 
                   <h3 className="text-lg font-bold text-slate-900">
-                    {item.name}
+                    <Link
+                      href={`/staff/equipment/${item.id}`}
+                      className="hover:text-indigo-600 hover:underline"
+                    >
+                      {item.name}
+                    </Link>
                   </h3>
 
                   <p className="mt-1 text-sm font-medium text-indigo-600">

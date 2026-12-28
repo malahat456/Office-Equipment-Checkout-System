@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from django.db import models
+from django.db import models, transaction
 from .models import Equipment
 from .serializers import EquipmentSerializer
 from .permissions import IsStaffUser
@@ -13,39 +13,43 @@ class EquipmentListView(APIView):
 
     def get(self, request):
         if request.user.role == 'staff':
-           equipment = Equipment.objects.all()
+            equipment = Equipment.objects.all()
         else:
-           equipment = Equipment.objects.filter(status='available')
+            # Employees can see current availability, including unavailable states,
+            # but retired assets remain hidden from the employee catalog.
+            equipment = Equipment.objects.exclude(status='retired')
 
-        search_query = request.query_params.get('search')
-
+        search_query = request.query_params.get('search', '').strip()
         if search_query:
             equipment = equipment.filter(
                 models.Q(name__icontains=search_query) |
                 models.Q(asset_tag__icontains=search_query)
             )
-        
-        category = request.query_params.get('category')
 
-        if category:
+        category = request.query_params.get('category', '').strip()
+        if category and category != 'all':
             equipment = equipment.filter(category=category)
 
-        serializer = EquipmentSerializer(equipment, many=True)
+        availability = request.query_params.get('availability', '').strip()
+        if availability and availability != 'all':
+            equipment = equipment.filter(status=availability)
 
-        return Response(
-            serializer.data,
-            status=status.HTTP_200_OK
-        )
+        serializer = EquipmentSerializer(equipment.order_by('name'), many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 class EquipmentDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, equipment_id):
         try:
-            equipment = Equipment.objects.get(
-                id=equipment_id,
-                status='available'
-            )
+            if request.user.role == 'staff':
+                equipment = Equipment.objects.get(id=equipment_id)
+            else:
+                equipment = Equipment.objects.get(
+                    id=equipment_id
+                )
+                if equipment.status == 'retired':
+                    raise Equipment.DoesNotExist
         except Equipment.DoesNotExist:
             return Response(
                 {"error": "Equipment not found"},
@@ -84,9 +88,12 @@ class EquipmentCreateView(APIView):
 class EquipmentUpdateView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def put(self, request, equipment_id):
         try:
-            equipment = Equipment.objects.get(id=equipment_id)
+            equipment = Equipment.objects.select_for_update().get(
+                id=equipment_id
+            )
         except Equipment.DoesNotExist:
             return Response(
                 {"error": "Equipment not found"},
@@ -114,18 +121,26 @@ class EquipmentUpdateView(APIView):
 class EquipmentRetireView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def delete(self, request, equipment_id):
         try:
-            equipment = Equipment.objects.get(id=equipment_id)
+            equipment = Equipment.objects.select_for_update().get(
+                id=equipment_id
+            )
         except Equipment.DoesNotExist:
             return Response(
                 {"error": "Equipment not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        if equipment.status in ['reserved', 'checked_out']:
+        from loans.models import LoanRequest
+
+        if LoanRequest.objects.filter(
+            equipment=equipment,
+            status__in=['pending', 'approved', 'checked_out']
+        ).exists():
             return Response(
-                {"error": "Equipment cannot be retired while reserved or checked out"},
+                {"error": "Equipment cannot be retired while it has pending requests, a reservation, or an active loan."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -140,18 +155,27 @@ class EquipmentRetireView(APIView):
 class EquipmentMaintenanceView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def post(self, request, equipment_id):
         try:
-            equipment = Equipment.objects.get(id=equipment_id)
+            equipment = Equipment.objects.select_for_update().get(
+                id=equipment_id
+            )
         except Equipment.DoesNotExist:
             return Response(
                 {"error": "Equipment not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        if equipment.status in ['reserved', 'checked_out', 'retired']:
+        if equipment.status != 'available':
             return Response(
-                {"error": "Equipment cannot be moved to maintenance"},
+                {
+                    "error": (
+                        "Only available equipment can be moved to "
+                        "maintenance. This item is "
+                        f"{equipment.get_status_display().lower()}."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -166,9 +190,12 @@ class EquipmentMaintenanceView(APIView):
 class EquipmentAvailableView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def post(self, request, equipment_id):
         try:
-            equipment = Equipment.objects.get(id=equipment_id)
+            equipment = Equipment.objects.select_for_update().get(
+                id=equipment_id
+            )
         except Equipment.DoesNotExist:
             return Response(
                 {"error": "Equipment not found"},

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Package, Laptop, ClipboardCheck, Users, Settings } from "lucide-react";
+import { Package, Laptop, ClipboardCheck, Users, Settings, PackageCheck, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
 export default function StaffDashboard() {
@@ -72,6 +72,28 @@ export default function StaffDashboard() {
               icon={<ClipboardCheck size={25} />}
               title="Loan Requests"
               description="Review, approve and reject employee requests."
+            />
+          </Link>
+
+          <Link
+            href="/staff/requests?status=checked_out"
+            className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600"
+          >
+            <DashboardCard
+              icon={<PackageCheck size={25} />}
+              title="Active Loans"
+              description="See who has each item and when it is due back."
+            />
+          </Link>
+
+          <Link
+            href="/staff/requests?status=overdue"
+            className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600"
+          >
+            <DashboardCard
+              icon={<AlertTriangle size={25} />}
+              title="Overdue Loans"
+              description="Find items that are past their due date."
             />
           </Link>
 

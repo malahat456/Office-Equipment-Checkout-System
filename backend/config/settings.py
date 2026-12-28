@@ -94,6 +94,14 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        'OPTIONS': {
+            # Give a competing SQLite write a chance to finish instead of
+            # failing immediately during simultaneous staff actions.
+            'timeout': 20,
+            # Take the write lock when a transaction starts, so that its
+            # status checks cannot go stale before it saves.
+            'transaction_mode': 'IMMEDIATE',
+        },
     }
 }
 
@@ -140,6 +148,7 @@ STATIC_URL = 'static/'
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
+    "http://192.168.171.1:3000",
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
@@ -156,7 +165,7 @@ REST_FRAMEWORK = {
 
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
-    "django.core.mail.backends.smtp.EmailBackend"
+    "django.core.mail.backends.console.EmailBackend"
 )
 
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
@@ -169,9 +178,10 @@ EMAIL_USE_TLS = os.getenv(
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 
-DEFAULT_FROM_EMAIL = os.getenv(
-    "DEFAULT_FROM_EMAIL",
-    EMAIL_HOST_USER
+DEFAULT_FROM_EMAIL = (
+    os.getenv("DEFAULT_FROM_EMAIL")
+    or EMAIL_HOST_USER
+    or "equiptrack@localhost"
 )
 
 FRONTEND_URL = os.getenv(

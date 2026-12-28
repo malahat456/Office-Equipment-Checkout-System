@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut, Package } from "lucide-react";
+import { isSessionValid, logoutUser } from "@/lib/api";
 
 export default function EmployeeLayout({
   children,
@@ -13,6 +14,7 @@ export default function EmployeeLayout({
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -32,6 +34,14 @@ export default function EmployeeLayout({
       }
 
       setAuthorized(true);
+
+      // The login may have been revoked, for example by a password reset.
+      void isSessionValid().then((valid) => {
+        if (valid) return;
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        router.replace("/?message=not-logged-in");
+      });
     } catch {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
@@ -39,13 +49,21 @@ export default function EmployeeLayout({
     }
   }, [router]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setLoggingOut(true);
+    setLogoutError("");
 
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    router.replace("/");
+    try {
+      await logoutUser();
+      router.replace("/?message=logout-success");
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error
+          ? error.message
+          : "Server logout failed. Please try again."
+      );
+      setLoggingOut(false);
+    }
   };
 
   if (!authorized) {
@@ -92,6 +110,15 @@ export default function EmployeeLayout({
           </button>
         </div>
       </header>
+
+      {logoutError && (
+        <div
+          role="alert"
+          className="mx-auto mt-4 max-w-7xl rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {logoutError}
+        </div>
+      )}
 
       {children}
     </div>

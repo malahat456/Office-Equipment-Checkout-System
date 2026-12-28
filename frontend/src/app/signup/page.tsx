@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
   User,
@@ -15,8 +16,32 @@ import {
   Laptop,
 } from "lucide-react";
 
+import { signupUser } from "@/lib/api";
+
 export default function SignupPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      await signupUser(fullName.trim(), email.trim(), password);
+      router.push("/?message=signup-success");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to create your account."
+      );
+      setLoading(false);
+    }
+  }
 
   return (
     <main className="login-page">
@@ -85,7 +110,7 @@ export default function SignupPage() {
               <p>Enter your details to get started with your workspace.</p>
             </div>
 
-            <form className="login-form">
+            <form className="login-form" onSubmit={handleSubmit}>
               <div className="form-group">
                 <label htmlFor="full_name">Full name</label>
                 <div className="input-wrapper">
@@ -94,6 +119,10 @@ export default function SignupPage() {
                     id="full_name"
                     type="text"
                     placeholder="Enter your full name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    maxLength={100}
+                    autoComplete="name"
                     required
                   />
                 </div>
@@ -107,6 +136,9 @@ export default function SignupPage() {
                     id="signup_email"
                     type="email"
                     placeholder="you@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
                     required
                   />
                 </div>
@@ -119,7 +151,11 @@ export default function SignupPage() {
                   <input
                     id="signup_password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create a strong password"
+                    placeholder="At least 8 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    autoComplete="new-password"
                     required
                   />
                   <button
@@ -137,9 +173,15 @@ export default function SignupPage() {
                 </div>
               </div>
 
-              <button type="button" className="login-button">
-                Create account
-                <ArrowRight size={19} />
+              {error && (
+                <p role="alert" className="text-sm text-red-600">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" className="login-button" disabled={loading}>
+                {loading ? "Creating account..." : "Create account"}
+                {!loading && <ArrowRight size={19} />}
               </button>
             </form>
 

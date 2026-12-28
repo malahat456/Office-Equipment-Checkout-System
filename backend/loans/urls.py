@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import LoanRequestCreateView,MyLoanRequestsView,AllLoanRequestsView,ApproveLoanRequestView,RejectLoanRequestView,CancelLoanRequestView,PickupLoanView,ReturnLoanView,MyLoansView,AllLoansView,OverdueLoansView,RequestHistoryView
+from .views import LoanRequestCreateView,MyLoanRequestsView,AllLoanRequestsView,ApproveLoanRequestView,RejectLoanRequestView,CancelLoanRequestView,PickupLoanView,ReturnLoanView,MyLoansView,AllLoansView,OverdueLoansView,RequestHistoryView,EquipmentHistoryView
 
 urlpatterns = [
     path('requests/create/', LoanRequestCreateView.as_view(), name='loan-request-create'),
@@ -13,5 +13,6 @@ urlpatterns = [
     path('my-loans/',MyLoansView.as_view(),name='my-loans'),
     path('all-loans/',AllLoansView.as_view(),name='all-loans'),
     path('overdue-loans/',OverdueLoansView.as_view(),name='overdue-loans'),
+    path('equipment/<int:equipment_id>/history/',EquipmentHistoryView.as_view(),name='equipment-history'),
     path('<int:request_id>/history/',RequestHistoryView.as_view(),name='request-history'),
 ]

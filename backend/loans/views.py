@@ -9,24 +9,24 @@ from .serializers import LoanRequestSerializer, RequestHistorySerializer
 from .permissions import IsEmployeeUser
 from inventory.permissions import IsStaffUser
 from django.utils import timezone
-from django.db import transaction
+from django.db import transaction, OperationalError
 from rest_framework import serializers
 
 
 class LoanRequestCreateView(APIView):
     permission_classes = [IsEmployeeUser]
 
+    @transaction.atomic
     def post(self, request):
         equipment_id = request.data.get('equipment')
 
         try:
-            equipment = Equipment.objects.get(
-                id=equipment_id,
-                status='available'
+            equipment = Equipment.objects.select_for_update().get(
+                id=equipment_id
             )
-        except Equipment.DoesNotExist:
+        except (Equipment.DoesNotExist, ValueError, TypeError):
             return Response(
-                {"error": "Equipment is not available"},
+                {"error": "Equipment not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
 
@@ -40,6 +40,18 @@ class LoanRequestCreateView(APIView):
             return Response(
                 {"error": "You already have an active request for this equipment"},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if equipment.status != 'available':
+            return Response(
+                {
+                    "error": (
+                        "Your request could not be completed because this "
+                        "item is no longer available. Its current status is: "
+                        f"{equipment.get_status_display()}."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT
             )
 
         serializer = LoanRequestSerializer(data=request.data)
@@ -104,60 +116,117 @@ class AllLoanRequestsView(APIView):
             status=status.HTTP_200_OK
         )
 
+
 class ApproveLoanRequestView(APIView):
     permission_classes = [IsStaffUser]
 
     def post(self, request, request_id):
-
-        with transaction.atomic():
-
-            try:
-                loan_request = LoanRequest.objects.select_for_update().get(
-                    id=request_id
-                )
-            except LoanRequest.DoesNotExist:
-                return Response(
-                    {"error": "Loan request not found"},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-
-            if loan_request.status != 'pending':
-                return Response(
-                    {"error": "Only pending requests can be approved"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-
-            equipment = Equipment.objects.select_for_update().get(
-                id=loan_request.equipment_id
+        # Read the request before opening the transaction. The first database
+        # operation inside the transaction is a conditional equipment UPDATE.
+        # This serializes competing writers on SQLite as well as databases
+        # that support row-level locks.
+        try:
+            loan_request = LoanRequest.objects.get(id=request_id)
+        except LoanRequest.DoesNotExist:
+            return Response(
+                {"error": "Loan request not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except OperationalError:
+            return Response(
+                {
+                    "error": (
+                        "The request is being updated by another staff member. "
+                        "Refresh the requests and try again."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT
             )
 
-            if equipment.status != 'available':
-                return Response(
-                    {"error": "Equipment is no longer available"},
-                    status=status.HTTP_400_BAD_REQUEST
+        if loan_request.status != 'pending':
+            return Response(
+                {
+                    "error": (
+                        "This request has already been processed. "
+                        "Only pending requests can be approved."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT
+            )
+
+        approved_at = timezone.now()
+
+        try:
+            with transaction.atomic():
+                # Only one competing request can change this item from
+                # available to reserved. The conditional UPDATE is the
+                # concurrency guard; do not replace it with get()/save().
+                reserved = Equipment.objects.filter(
+                    id=loan_request.equipment_id,
+                    status='available'
+                ).update(status='reserved')
+
+                if reserved == 0:
+                    return Response(
+                        {
+                            "error": (
+                                "This item has already been reserved "
+                                "or is no longer available. "
+                                "The request remains pending."
+                            )
+                        },
+                        status=status.HTTP_409_CONFLICT
+                    )
+
+                # Also condition the request update on pending status. If
+                # another action processed it after our initial read, roll
+                # back the equipment reservation.
+                updated_request = LoanRequest.objects.filter(
+                    id=request_id,
+                    status='pending'
+                ).update(
+                    status='approved',
+                    approved_at=approved_at,
+                    processed_by=request.user
                 )
 
-            loan_request.status = 'approved'
-            loan_request.approved_at = timezone.now()
-            loan_request.processed_by = request.user
-            loan_request.save()
+                if updated_request == 0:
+                    transaction.set_rollback(True)
+                    return Response(
+                        {
+                            "error": (
+                                "This request has already been processed. "
+                                "Refresh the requests and try again."
+                            )
+                        },
+                        status=status.HTTP_409_CONFLICT
+                    )
 
-            equipment.status = 'reserved'
-            equipment.save()
+                RequestHistory.objects.create(
+                    loan_request_id=request_id,
+                    action='approved',
+                    performed_by=request.user,
+                    details='Loan request approved'
+                )
 
-            RequestHistory.objects.create(
-                loan_request=loan_request,
-                action='approved',
-                performed_by=request.user,
-                details='Loan request approved'
+        except OperationalError:
+            return Response(
+                {
+                    "error": (
+                        "This item is currently being reserved "
+                        "by another staff member. "
+                        "The request remains pending. Refresh the requests."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT
             )
 
         return Response(
             {
                 "message": "Loan request approved successfully",
-                "request_id": loan_request.id,
-                "status": loan_request.status,
-                "equipment_status": equipment.status
+                "request_id": request_id,
+                "status": "approved",
+                "equipment_status": "reserved"
             },
             status=status.HTTP_200_OK
         )
@@ -165,10 +234,13 @@ class ApproveLoanRequestView(APIView):
 class RejectLoanRequestView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def post(self, request, request_id):
 
         try:
-            loan_request = LoanRequest.objects.get(id=request_id)
+            loan_request = LoanRequest.objects.select_for_update().get(
+                id=request_id
+            )
         except LoanRequest.DoesNotExist:
             return Response(
                 {"error": "Loan request not found"},
@@ -212,16 +284,29 @@ class RejectLoanRequestView(APIView):
         )
 
 class CancelLoanRequestView(APIView):
-    permission_classes = [IsEmployeeUser]
+    # Employees can cancel their own requests before pickup. Staff can cancel
+    # any request before pickup, with a reason the employee can see.
+    permission_classes = [IsEmployeeUser | IsStaffUser]
 
     def post(self, request, request_id):
+        is_staff = request.user.role == 'staff'
+        reason = str(request.data.get('cancellation_reason') or '').strip()
+
+        if is_staff and not reason:
+            return Response(
+                {"error": "Cancellation reason is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        loan_requests = LoanRequest.objects.all()
+        if not is_staff:
+            loan_requests = loan_requests.filter(employee=request.user)
 
         with transaction.atomic():
 
             try:
-                loan_request = LoanRequest.objects.select_for_update().get(
-                    id=request_id,
-                    employee=request.user
+                loan_request = loan_requests.select_for_update().get(
+                    id=request_id
                 )
             except LoanRequest.DoesNotExist:
                 return Response(
@@ -252,14 +337,16 @@ class CancelLoanRequestView(APIView):
                 equipment.status = 'available'
                 equipment.save(update_fields=['status'])
 
-            reason = request.data.get(
-                'cancellation_reason', ''
-            ).strip()
-
             loan_request.status = 'cancelled'
             loan_request.cancellation_reason = reason
+            if is_staff:
+                loan_request.processed_by = request.user
             loan_request.save(
-                update_fields=['status', 'cancellation_reason']
+                update_fields=[
+                    'status',
+                    'cancellation_reason',
+                    'processed_by'
+                ]
             )
 
             RequestHistory.objects.create(
@@ -364,10 +451,11 @@ class PickupLoanView(APIView):
 class ReturnLoanView(APIView):
     permission_classes = [IsStaffUser]
 
+    @transaction.atomic
     def post(self, request, request_id):
 
         try:
-            loan_request = LoanRequest.objects.get(
+            loan_request = LoanRequest.objects.select_for_update().get(
                 id=request_id
             )
         except LoanRequest.DoesNotExist:
@@ -386,12 +474,6 @@ class ReturnLoanView(APIView):
             'return_condition_note', ''
         ).strip()
 
-        if not condition_note:
-            return Response(
-                {"error": "Return condition note is required"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
         damaged = request.data.get('damaged', False)
 
         if not isinstance(damaged, bool):
@@ -407,7 +489,9 @@ class ReturnLoanView(APIView):
 
         loan_request.save()
 
-        equipment = loan_request.equipment
+        equipment = Equipment.objects.select_for_update().get(
+            id=loan_request.equipment_id
+        )
 
         if damaged:
             equipment.status = 'maintenance'
@@ -420,7 +504,7 @@ class ReturnLoanView(APIView):
             loan_request=loan_request,
             action='returned',
             performed_by=request.user,
-            details=condition_note
+            details=condition_note or 'Equipment returned; no condition note provided.'
         )
 
         return Response(
@@ -501,13 +585,40 @@ class OverdueLoansView(APIView):
             status=status.HTTP_200_OK
         )
 
-class RequestHistoryView(APIView):
+class EquipmentHistoryView(APIView):
     permission_classes = [IsStaffUser]
+
+    def get(self, request, equipment_id):
+
+        if not Equipment.objects.filter(id=equipment_id).exists():
+            return Response(
+                {"error": "Equipment not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        history = RequestHistory.objects.filter(
+            loan_request__equipment_id=equipment_id
+        ).select_related(
+            'performed_by', 'loan_request__employee'
+        ).order_by('-created_at', '-id')
+
+        return Response(
+            RequestHistorySerializer(history, many=True).data,
+            status=status.HTTP_200_OK
+        )
+
+class RequestHistoryView(APIView):
+    # Staff can see any request's history; employees only their own.
+    permission_classes = [IsEmployeeUser | IsStaffUser]
 
     def get(self, request, request_id):
 
+        loan_requests = LoanRequest.objects.all()
+        if request.user.role != 'staff':
+            loan_requests = loan_requests.filter(employee=request.user)
+
         try:
-            loan_request = LoanRequest.objects.get(
+            loan_request = loan_requests.get(
                 id=request_id
             )
         except LoanRequest.DoesNotExist:

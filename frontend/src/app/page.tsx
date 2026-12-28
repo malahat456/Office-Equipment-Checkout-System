@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import {
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { loginUser } from "@/lib/api";
 
-export default function LoginPage() {
+function LoginContent() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,6 +35,10 @@ export default function LoginPage() {
 
     if (message === "not-logged-in") {
       setError("You are not logged in. Please login first.");
+    }
+
+    if (message === "signup-success") {
+      setSuccess("Account created successfully. Please sign in.");
     }
 
     if (message === "logout-success") {
@@ -269,5 +273,19 @@ export default function LoginPage() {
         </div>
       </motion.section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="login-page flex min-h-screen items-center justify-center">
+          <p className="text-sm text-slate-500">Loading sign in...</p>
+        </main>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

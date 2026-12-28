@@ -29,6 +29,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 interface ActivityRequest {
   id: number;
   employee: number | { id: number; full_name?: string; email?: string };
+  employee_name?: string;
   equipment:
     | number
     | { id: number; name?: string; asset_tag?: string };
@@ -264,7 +265,7 @@ export default function EmployeeActivityPage() {
         const matchesFilter =
           activeFilter === "all" || request.status === activeFilter;
 
-        const employeeName = getEmployeeName(request.employee);
+        const employeeName = request.employee_name || getEmployeeName(request.employee);
         const employeeId = String(getEmployeeId(request.employee));
 
         const equipmentName = getEquipmentName(
@@ -524,7 +525,7 @@ export default function EmployeeActivityPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search employee ID, equipment, asset tag or request ID..."
+              placeholder="Search employee name, equipment, asset tag or request ID..."
               className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </div>
@@ -586,7 +587,7 @@ export default function EmployeeActivityPage() {
           ) : (
             <div className="space-y-4">
               {filteredRequests.map((request, index) => {
-                const employeeName = getEmployeeName(request.employee);
+                const employeeName = request.employee_name || getEmployeeName(request.employee);
 
                 const employeeId = getEmployeeId(request.employee);
 

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { requestPasswordReset } from "@/lib/api";
 import { motion } from "motion/react";
 import {
   Mail,
@@ -14,6 +15,9 @@ import {
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   return (
     <main className="login-page">
@@ -88,7 +92,20 @@ export default function ForgotPasswordPage() {
 
             <form
               className="login-form"
-              onSubmit={(e) => e.preventDefault()}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setError("");
+                setSuccess("");
+                try {
+                  const result = await requestPasswordReset(email);
+                  setSuccess(result.message || "If your account exists, a reset link has been sent. Check the backend terminal for the local development link.");
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Unable to send reset link.");
+                } finally {
+                  setLoading(false);
+                }
+              }}
             >
               <div className="form-group">
                 <label htmlFor="email">Email address</label>
@@ -105,9 +122,11 @@ export default function ForgotPasswordPage() {
                 </div>
               </div>
 
-              <button type="submit" className="login-button">
-                Send reset link
-                <ArrowRight size={19} />
+              {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+              {success && <p role="status" className="text-sm text-emerald-700">{success}</p>}
+              <button type="submit" className="login-button" disabled={loading}>
+                {loading ? "Sending..." : "Send reset link"}
+                {!loading && <ArrowRight size={19} />}
               </button>
             </form>
 
