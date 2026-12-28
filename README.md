@@ -71,26 +71,11 @@ npm run dev
 
 Frontend URL: `http://localhost:3000/`
 
-The results of the demo scenarios are in [SCENARIO_CHECKLIST.md](SCENARIO_CHECKLIST.md).
-
 The frontend environment file should contain:
 
 ```env
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
 ```
-
-## Reviewer issue implementation notes
-
-1. The sign-in page is wrapped in `Suspense`, and the root layout uses an explicit `ReactNode` type instead of an unavailable `LayoutProps` type.
-2. Password-reset email links open `/reset-password/<uid>/<token>/`; the page reads both values from the path and submits the new password to the confirmation endpoint.
-3. Logout revokes the DRF token on the server. If the server cannot confirm logout, the frontend retains the local token and displays an error so the user can retry.
-4. Approval uses a conditional database update from `available` to `reserved`, updates only a still-pending request, and returns HTTP 409 for competing approvals. SQLite's write timeout is increased to reduce transient lock failures.
-5. Employees can cancel their own `pending` or `approved` requests. Staff can cancel any request before pickup and must give a reason, which the employee can see. Cancelling a reservation makes the item available again and is recorded in the request history.
-6. Equipment retirement is blocked while pending, approved, or checked-out requests exist. The equipment update endpoint cannot change status, so it cannot bypass this rule.
-7. The employee catalog includes all non-retired equipment, including unavailable statuses, with category and availability filters. The catalog refreshes after failed request submission.
-8. Request notes and return-condition notes are optional.
-9. Staff request search includes employee name/email and asset tag.
-10. Staff can open request history showing the action, actor, timestamp, and details.
 
 ## Tests
 
