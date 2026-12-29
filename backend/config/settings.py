@@ -93,7 +93,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Docker sets DATABASE_PATH to keep the database in a volume.
+        'NAME': os.getenv('DATABASE_PATH') or BASE_DIR / 'db.sqlite3',
         'OPTIONS': {
             # Give a competing SQLite write a chance to finish instead of
             # failing immediately during simultaneous staff actions.

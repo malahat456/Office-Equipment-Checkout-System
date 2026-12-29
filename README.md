@@ -21,15 +21,35 @@ EquipTrack/
 │   ├── config/
 │   ├── manage.py
 │   ├── requirements.txt
+│   ├── Dockerfile
 │   └── .env.example
 ├── frontend/
 │   ├── src/
 │   ├── public/
 │   ├── package.json
 │   ├── package-lock.json
+│   ├── Dockerfile
 │   └── .env.example
+├── docker-compose.yml
 └── README.md
 ```
+
+## Run with Docker
+
+With Docker Desktop installed and running, start everything from the project folder:
+
+```powershell
+docker compose up --build -d
+docker compose exec backend python manage.py seed_demo
+```
+
+Open `http://localhost:3000/` and sign in with one of the [demo accounts](#demo-accounts).
+
+- Show the backend output, including password reset links: `docker compose logs backend`
+- Stop: `docker compose down`
+- Stop and delete the Docker database: `docker compose down -v`
+
+To run without Docker, follow the two setup sections below instead.
 
 ## Backend setup (Windows PowerShell)
 
