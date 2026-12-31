@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 
@@ -15,35 +14,14 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-interface User {
-  id?: number;
-  full_name?: string;
-  email?: string;
-  role?: string;
-}
+import { useStoredUser } from "@/lib/session";
 
 export default function EmployeeProfilePage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const user = useStoredUser();
+  const error =
+    user === null ? "User information not found. Please login again." : "";
 
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        setError("Unable to load profile information.");
-      }
-    } else {
-      setError("User information not found. Please login again.");
-    }
-
-    setLoading(false);
-  }, []);
-
-  if (loading) {
+  if (user === undefined) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="flex items-center gap-3 text-slate-500">

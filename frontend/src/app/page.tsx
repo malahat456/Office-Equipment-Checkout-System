@@ -26,29 +26,27 @@ function LoginContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  // Messages sent by the page that redirected here
+  const message = searchParams.get("message");
+  const [error, setError] = useState(
+    message === "not-logged-in"
+      ? "You are not logged in. Please login first."
+      : ""
+  );
+  const [success, setSuccess] = useState(
+    message === "signup-success"
+      ? "Account created successfully. Please sign in."
+      : message === "logout-success"
+        ? "Logout successful! You have been logged out."
+        : ""
+  );
 
-  // Read redirect messages
+  // Remove the message from the address once it is shown
   useEffect(() => {
-    const message = searchParams.get("message");
-
-    if (message === "not-logged-in") {
-      setError("You are not logged in. Please login first.");
-    }
-
-    if (message === "signup-success") {
-      setSuccess("Account created successfully. Please sign in.");
-    }
-
-    if (message === "logout-success") {
-      setSuccess("Logout successful! You have been logged out.");
-    }
-
     if (message) {
       router.replace("/");
     }
-  }, [searchParams, router]);
+  }, [message, router]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -259,7 +257,7 @@ function LoginContent() {
             </form>
 
             <div className="signup-text">
-              Don't have an account?
+              Don&apos;t have an account?
               <a href="/signup"> Create account</a>
             </div>
 

@@ -29,8 +29,9 @@ export default function EmployeeItemPage() {
     }
   }, [id]);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    void loadItem();
+    void Promise.resolve().then(() => loadItem());
   }, [loadItem]);
 
   async function handleRequest(event: React.FormEvent<HTMLFormElement>) {

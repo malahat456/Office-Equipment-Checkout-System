@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion } from "motion/react";
 import {
   User,
@@ -187,7 +188,7 @@ export default function SignupPage() {
 
             <div className="signup-text">
               Already have an account?
-              <a href="/"> Sign in</a>
+              <Link href="/"> Sign in</Link>
             </div>
 
             <div className="security-note">

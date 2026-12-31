@@ -12,7 +12,6 @@ import {
   Package,
   Clock,
   CheckCircle2,
-  XCircle,
   RefreshCw,
   Search,
   CalendarDays,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { getEquipment, Equipment } from "@/lib/api";
+import { isOverdue } from "@/lib/format";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -77,10 +77,6 @@ function getEmployeeName(employee: ActivityRequest["employee"]) {
   return `Employee #${employee}`;
 }
 
-function getEquipmentId(equipment: ActivityRequest["equipment"]) {
-  return typeof equipment === "object" ? equipment.id : equipment;
-}
-
 function getEquipmentName(
   equipment: ActivityRequest["equipment"],
   equipmentList: Equipment[]
@@ -118,14 +114,6 @@ function formatDate(date: string | null | undefined) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-}
-
-function isOverdue(request: ActivityRequest) {
-  return (
-    request.status === "checked_out" &&
-    !!request.due_at &&
-    new Date(request.due_at).getTime() < Date.now()
-  );
 }
 
 function getStatusStyle(status: string) {
@@ -228,8 +216,9 @@ export default function EmployeeActivityPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadActivity();
+    void Promise.resolve().then(() => loadActivity());
   }, [loadActivity]);
 
   const overdueCount = useMemo(

@@ -94,8 +94,9 @@ export default function StaffInventoryPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadInventory();
+    void Promise.resolve().then(() => loadInventory());
   }, [loadInventory]);
 
   const availableCount = equipment.filter(

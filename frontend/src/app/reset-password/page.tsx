@@ -4,6 +4,7 @@
 import { Suspense, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion } from "motion/react";
 
 import {
@@ -131,7 +132,7 @@ function ResetPasswordForm() {
 
               <div>
                 <h3>Strong Password</h3>
-                <p>Choose a password that's hard to guess.</p>
+                <p>Choose a password that&apos;s hard to guess.</p>
               </div>
             </div>
 
@@ -166,7 +167,7 @@ function ResetPasswordForm() {
 
               <p>
                 Enter your new password below.
-                Make sure it's secure and unique.
+                Make sure it&apos;s secure and unique.
               </p>
             </div>
 
@@ -270,7 +271,7 @@ function ResetPasswordForm() {
 
             <div className="signup-text">
               Remember your password?
-              <a href="/"> Sign in</a>
+              <Link href="/"> Sign in</Link>
             </div>
 
             <div className="security-note">

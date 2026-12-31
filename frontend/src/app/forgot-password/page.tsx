@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { requestPasswordReset } from "@/lib/api";
+import Link from "next/link";
 import { motion } from "motion/react";
 import {
   Mail,
@@ -39,10 +40,10 @@ export default function ForgotPasswordPage() {
 
           <div className="welcome-text">
             <span className="eyebrow">ACCOUNT SECURITY</span>
-            <h1>Don't worry.<br />We've got you.</h1>
+            <h1>Don&apos;t worry.<br />We&apos;ve got you.</h1>
             <p>
               Forgetting a password happens.
-              We'll help you securely regain access
+              We&apos;ll help you securely regain access
               to your equipment workspace.
             </p>
           </div>
@@ -86,7 +87,7 @@ export default function ForgotPasswordPage() {
               <h2>Forgot your password?</h2>
               <p>
                 Enter your registered email address.
-                We'll send you a link to reset your password.
+                We&apos;ll send you a link to reset your password.
               </p>
             </div>
 
@@ -132,10 +133,10 @@ export default function ForgotPasswordPage() {
 
             <div className="signup-text">
               Remember your password?
-              <a href="/"> Sign in</a>
+              <Link href="/"> Sign in</Link>
             </div>
 
-            <a href="/" className="forgot-link">
+            <Link href="/" className="forgot-link">
               <ArrowLeft
                 size={15}
                 style={{
@@ -145,7 +146,7 @@ export default function ForgotPasswordPage() {
                 }}
               />
               Back to login
-            </a>
+            </Link>
 
             <div className="security-note">
               <ShieldCheck size={17} />

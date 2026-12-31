@@ -1,24 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { Package, Laptop, ClipboardCheck, Users, Settings, PackageCheck, AlertTriangle } from "lucide-react";
 import Link from "next/link";
+import { useStoredUser } from "@/lib/session";
 
 export default function StaffDashboard() {
-  const [user, setUser] = useState<{ full_name?: string }>({});
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        setUser({});
-      }
-    }
-  }, []);
+  const user = useStoredUser();
 
   return (
     <main className="min-h-screen bg-slate-50 p-8">
@@ -43,7 +32,7 @@ export default function StaffDashboard() {
           </p>
 
           <h2 className="mt-2 text-3xl font-bold text-slate-900">
-            Welcome back, {user.full_name || "Staff"}!
+            Welcome back, {user?.full_name || "Staff"}!
           </h2>
 
           <p className="mt-2 text-slate-500">

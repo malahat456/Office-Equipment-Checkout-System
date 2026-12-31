@@ -41,10 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # Reports problems without blocking: the code still has older lint errors.
-      # Remove continue-on-error once they are fixed.
       - run: npm run lint
-        continue-on-error: true
       - run: npm run build
 
   # CD: only after the checks pass, and only for code pushed to main.

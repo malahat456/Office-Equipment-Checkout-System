@@ -34,3 +34,12 @@ export function statusStyle(status: string) {
       return "bg-slate-100 text-slate-600";
   }
 }
+
+// A loan is overdue when the item is still out after its due date.
+export function isOverdue(loan: { status: string; due_at: string | null }) {
+  return (
+    loan.status === "checked_out" &&
+    !!loan.due_at &&
+    new Date(loan.due_at).getTime() < Date.now()
+  );
+}

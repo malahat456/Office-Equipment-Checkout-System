@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut, Package } from "lucide-react";
 import { isSessionValid, logoutUser } from "@/lib/api";
+import { useStoredUser } from "@/lib/session";
 
 export default function EmployeeLayout({
   children,
@@ -12,7 +13,7 @@ export default function EmployeeLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [authorized, setAuthorized] = useState(false);
+  const authorized = useStoredUser()?.role === "employee";
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
 
@@ -32,8 +33,6 @@ export default function EmployeeLayout({
         router.replace("/");
         return;
       }
-
-      setAuthorized(true);
 
       // The login may have been revoked, for example by a password reset.
       void isSessionValid().then((valid) => {

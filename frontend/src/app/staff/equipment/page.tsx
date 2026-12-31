@@ -149,8 +149,9 @@ export default function StaffEquipmentPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    void loadEquipment();
+    void Promise.resolve().then(() => loadEquipment());
   }, [loadEquipment]);
 
   // Equipment statistics

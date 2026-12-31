@@ -29,6 +29,7 @@ import {
   LoanRequest,
   RequestHistoryEntry,
 } from "@/lib/api";
+import { isOverdue } from "@/lib/format";
 
 export default function MyRequestsPage() {
   const [requests, setRequests] = useState<LoanRequest[]>([]);
@@ -60,8 +61,9 @@ export default function MyRequestsPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadRequests();
+    void Promise.resolve().then(() => loadRequests());
   }, [loadRequests]);
 
   async function handleRefresh() {
@@ -182,18 +184,6 @@ export default function MyRequestsPage() {
       hour: "2-digit",
       minute: "2-digit",
     });
-  }
-
-  // Check whether an active loan is overdue
-  function isOverdue(request: LoanRequest) {
-    if (
-      request.status !== "checked_out" ||
-      !request.due_at
-    ) {
-      return false;
-    }
-
-    return new Date(request.due_at).getTime() < Date.now();
   }
 
   const pendingCount = requests.filter(
@@ -400,7 +390,7 @@ export default function MyRequestsPage() {
             </h2>
 
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-              You haven't submitted any equipment requests yet.
+              You haven&apos;t submitted any equipment requests yet.
               Browse available equipment to create your first request.
             </p>
 

@@ -10,51 +10,14 @@ import {
   UserRound,
   Loader2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
-interface User {
-  id?: number;
-  full_name?: string;
-  email?: string;
-  role?: string;
-}
+import { useStoredUser } from "@/lib/session";
 
 export default function EmployeeDashboard() {
-  const router = useRouter();
-
-  const [user, setUser] = useState<User | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    const savedUser = localStorage.getItem("user");
-
-    if (!token || !savedUser) {
-      router.replace("/?message=not-logged-in");
-      return;
-    }
-
-    try {
-      const parsedUser: User = JSON.parse(savedUser);
-
-      if (parsedUser.role !== "employee") {
-        router.replace("/");
-        return;
-      }
-
-      setUser(parsedUser);
-      setCheckingAuth(false);
-    } catch {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-
-      router.replace("/?message=not-logged-in");
-    }
-  }, [router]);
+  // The employee layout has already checked the login and role.
+  const user = useStoredUser();
 
   // Authentication Loading Screen
-  if (checkingAuth) {
+  if (!user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="flex items-center gap-3 text-slate-500">

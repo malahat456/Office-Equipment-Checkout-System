@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 
 import {
@@ -40,7 +41,7 @@ import {
   getRequestHistory,
   RequestHistoryEntry,
 } from "@/lib/api";
-import { formatStatus } from "@/lib/format";
+import { formatStatus, isOverdue } from "@/lib/format";
 
 type StatusFilter =
   | "all"
@@ -68,6 +69,15 @@ function formatDate(date: string | null) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// Current local time in the format a datetime-local input expects.
+function getCurrentDateTime() {
+  const now = new Date();
+
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
 }
 
 function getDefaultDueDate() {
@@ -115,6 +125,15 @@ function InfoRow({
 }
 
 export default function StaffRequestsPage() {
+  return (
+    <Suspense>
+      <StaffRequests />
+    </Suspense>
+  );
+}
+
+function StaffRequests() {
+  const searchParams = useSearchParams();
   const [requests, setRequests] = useState<LoanRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,7 +160,11 @@ export default function StaffRequestsPage() {
   const [damaged, setDamaged] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  // Dashboard links open the list already filtered, e.g. ?status=overdue.
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const status = searchParams.get("status");
+    return status === "checked_out" || status === "overdue" ? status : "all";
+  });
   const [openHistoryId, setOpenHistoryId] = useState<number | null>(null);
   const [history, setHistory] = useState<RequestHistoryEntry[] | null>(null);
   const [historyError, setHistoryError] = useState("");
@@ -171,26 +194,10 @@ export default function StaffRequestsPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadRequests();
+    void Promise.resolve().then(() => loadRequests());
   }, [loadRequests]);
-
-  // Dashboard links open the list already filtered, e.g. ?status=overdue.
-  useEffect(() => {
-    const status = new URLSearchParams(window.location.search).get("status");
-
-    if (status === "checked_out" || status === "overdue") {
-      setStatusFilter(status);
-    }
-  }, []);
-
-  function isOverdue(request: LoanRequest) {
-    if (request.status !== "checked_out" || !request.due_at) {
-      return false;
-    }
-
-    return new Date(request.due_at).getTime() < Date.now();
-  }
 
   // Statistics
   const stats = useMemo(() => ({
@@ -984,7 +991,7 @@ export default function StaffRequestsPage() {
                             <input
                               type="datetime-local"
                               value={dueAt}
-                              min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                              min={getCurrentDateTime()}
                               onChange={(e) => setDueAt(e.target.value)}
                               className="w-full rounded-xl border border-blue-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                             />

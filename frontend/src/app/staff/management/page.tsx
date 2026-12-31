@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { getEquipment, Equipment } from "@/lib/api";
+import { isOverdue } from "@/lib/format";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -157,8 +158,9 @@ export default function StaffManagementPage() {
     }
   }, []);
 
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadManagementData();
+    void Promise.resolve().then(() => loadManagementData());
   }, [loadManagementData]);
 
   const equipmentStats = useMemo(() => ({
@@ -180,12 +182,7 @@ export default function StaffManagementPage() {
     returned: requests.filter((item) => item.status === "returned").length,
     rejected: requests.filter((item) => item.status === "rejected").length,
     cancelled: requests.filter((item) => item.status === "cancelled").length,
-    overdue: requests.filter(
-      (item) =>
-        item.status === "checked_out" &&
-        !!item.due_at &&
-        new Date(item.due_at).getTime() < Date.now()
-    ).length,
+    overdue: requests.filter(isOverdue).length,
   }), [requests]);
 
   const recentEquipment = useMemo(

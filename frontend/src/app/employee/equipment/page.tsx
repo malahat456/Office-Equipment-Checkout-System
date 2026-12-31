@@ -58,8 +58,9 @@ export default function EquipmentPage() {
   }, []);
 
   // Load equipment when page opens
+  // Runs just after the effect, so the effect itself does not set state.
   useEffect(() => {
-    loadEquipment();
+    void Promise.resolve().then(() => loadEquipment());
   }, [loadEquipment]);
 
   // Refresh without browser reload
